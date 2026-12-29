@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Super Over Cricket Challenge</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #0d1b2a;
+      color: #fff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      overflow: hidden;
+    }
+    .game-wrap {
+      width: 100%;
+      max-width: 440px;
+      height: 100vh;
+      max-height: 780px;
+      display: flex;
+      flex-direction: column;
+      background: #1b263b;
+      position: relative;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.6);
+    }
+    .hud {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: #0f172a;
+      border-bottom: 2px solid #22c55e;
+      font-size: 14px;
+      font-weight: 700;
+    }
+    .hud .stat { text-align: center; }
+    .hud .label { font-size: 10px; color: #94a3b8; text-transform: uppercase; display: block; }
+    .hud .val { font-size: 18px; color: #facc15; }
+    .balls-bar {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+      padding: 8px;
+      background: #111827;
+    }
+    .ball-dot {
+      width: 28px;
+      height: 28px;
+      border-radius: 50%;
+      background: #334155;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      border: 2px solid #475569;
+    }
+    .ball-dot.run { background: #22c55e; color: #052e16; border-color: #86efac; }
+    .ball-dot.boundary { background: #facc15; color: #422006; border-color: #fef08a; }
+    .ball-dot.out { background: #ef4444; color: #fff; border-color: #fca5a5; }
+    canvas {
+      flex: 1;
+      width: 100%;
+      display: block;
+      background: linear-gradient(180deg, #065f46 0%, #15803d 45%, #166534 100%);
+      touch-action: manipulation;
+    }
+    .controls {
+      padding: 12px 16px;
+      background: #0f172a;
+      display: flex;
+      gap: 10px;
+      border-top: 2px solid #334155;
+    }
+    button.shot-btn {
+      flex: 1;
+      padding: 16px;
+      font-size: 18px;
+      font-weight: 900;
+      letter-spacing: 1px;
+      border: none;
+      border-radius: 12px;
+      background: linear-gradient(135deg, #facc15, #f59e0b);
+      color: #1e293b;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #b45309;
+      active: transform: translateY(2px);
+    }
+    button.shot-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 1px 0 #b45309;
+    }
+    button.shot-btn:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+    }
+    .overlay {
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.9);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+      z-index: 10;
+    }
+    .overlay.hidden { display: none; }
+    .overlay h1 { font-size: 28px; color: #facc15; margin-bottom: 8px; }
+    .overlay p { font-size: 15px; color: #cbd5e1; margin-bottom: 18px; line-height: 1.5; }
+    .overlay .best { font-size: 14px; color: #4ade80; margin-bottom: 16px; font-weight: 700; }
+    .start-btn {
+      padding: 14px 36px;
+      font-size: 18px;
+      font-weight: 800;
+      background: #22c55e;
+      color: #052e16;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #15803d;
+    }
+    .toast {
+      position: absolute;
+      top: 42%;
+      left: 50%;
+      transform: translate(-50%, -50%) scale(0.8);
+      font-size: 36px;
+      font-weight: 900;
+      color: #fff;
+      text-shadow: 0 4px 12px rgba(0,0,0,0.8);
+      pointer-events: none;
+      opacity: 0;
+      transition: all 0.2s ease;
+      z-index: 5;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translate(-50%, -50%) scale(1.1);
+    }
+  </style>
+</head>
+<body>
+  <div class="game-wrap">
+    <div class="hud">
+      <div class="stat"><span class="label">Score</span><span class="val" id="score">0/0</span></div>
+      <div class="stat"><span class="label">Target</span><span class="val" id="target">18</span></div>
+      <div class="stat"><span class="label">Balls Left</span><span class="val" id="ballsLeft">6</span></div>
+      <div class="stat"><span class="label">Best</span><span class="val" id="best">0</span></div>
+    </div>
+
+    <div class="balls-bar" id="ballsBar"></div>
+
+    <canvas id="gameCanvas"></canvas>
+
+    <div class="toast" id="toast">SIX! 6</div>
+
+    <div class="controls">
+      <button class="shot-btn" id="hitBtn">HIT SHOT (TAP / SPACE)</button>
+    </div>
+
+    <div class="overlay" id="overlay">
+      <h1>SUPER OVER CRICKET</h1>
+      <p>6 balls to chase the target!<br>Tap <b>HIT SHOT</b> when the ball enters the <b>Golden Zone</b> near the stumps.</p>
+      <div class="best" id="overlayBest">Best Score: 0</div>
+      <button class="start-btn" id="startBtn">PLAY NOW</button>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreEl = document.getElementById('score');
+    const targetEl = document.getElementById('target');
+    const ballsLeftEl = document.getElementById('ballsLeft');
+    const bestEl = document.getElementById('best');
+    const ballsBar = document.getElementById('ballsBar');
+    const hitBtn = document.getElementById('hitBtn');
+    const overlay = document.getElementById('overlay');
+    const startBtn = document.getElementById('startBtn');
+    const overlayBest = document.getElementById('overlayBest');
+    const toast = document.getElementById('toast');
+
+    let W, H;
+    function resize() {
+      const rect = canvas.getBoundingClientRect();
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      W = rect.width;
+      H = rect.height;
+      canvas.width = W * dpr;
+      canvas.height = H * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    // Game State
+    const BEST_KEY = 'super_over_cricket_best';
+    let bestScore = parseInt(localStorage.getItem(BEST_KEY) || '0', 10);
+    bestEl.textContent = bestScore;
+    overlayBest.textContent = `Best Score: ${bestScore}`;
+
+    let state = 'menu'; // menu, bowling, hit, result, gameover
+    let runs = 0;
+    let wickets = 0;
+    let ballsBowled = 0;
+    let maxBalls = 6;
+    let target = 18;
+    let results = [];
+    let ball = { x: 0, y: 0, r: 9, vy: 0, vx: 0, speed: 0, type: 'FAST' };
+    let batSwing = 0;
+    let waitTimer = 0;
+
+    function resetGame() {
+      runs = 0;
+      wickets = 0;
+      ballsBowled = 0;
+      target = 16 + Math.floor(Math.random() * 10); // 16 to 25
+      results = [];
+      updateHUD();
+      overlay.classList.add('hidden');
+      hitBtn.disabled = false;
+      bowlNext();
+    }
+
+    function updateHUD() {
+      scoreEl.textContent = `${runs}/${wickets}`;
+      targetEl.textContent = target;
+      ballsLeftEl.textContent = maxBalls - ballsBowled;
+      bestEl.textContent = bestScore;
+
+      ballsBar.innerHTML = '';
+      for (let i = 0; i < maxBalls; i++) {
+        const dot = document.createElement('div');
+        dot.className = 'ball-dot';
+        if (i < results.length) {
+          const r = results[i];
+          dot.textContent = r;
+          if (r === 'W') dot.classList.add('out');
+          else if (r === '4' || r === '6') dot.classList.add('boundary');
+          else if (r !== '0') dot.classList.add('run');
+        }
+        ballsBar.appendChild(dot);
+      }
+    }
+
+    function showToast(text, color = '#fff') {
+      toast.textContent = text;
+      toast.style.color = color;
+      toast.classList.add('show');
+      setTimeout(() => toast.classList.remove('show'), 950);
+    }
+
+    function bowlNext() {
+      if (runs >= target) {
+        endGame(true);
+        return;
+      }
+      if (ballsBowled >= maxBalls || wickets >= 2) {
+        endGame(false);
+        return;
+      }
+      const types = [
+        { name: 'FAST', speed: 440 + Math.random() * 140 },
+        { name: 'YORKER', speed: 520 + Math.random() * 100 },
+        { name: 'SPIN', speed: 320 + Math.random() * 100 }
+      ];
+      const chosen = types[Math.floor(Math.random() * types.length)];
+      ball = {
+        x: W / 2 + (Math.random() * 24 - 12),
+        y: H * 0.14,
+        r: 7,
+        vy: chosen.speed,
+        vx: (Math.random() * 30 - 15),
+        type: chosen.name,
+        swung: false
+      };
+      batSwing = 0;
+      state = 'bowling';
+    }
+
+    function endGame(won) {
+      state = 'gameover';
+      hitBtn.disabled = true;
+      if (runs > bestScore) {
+        bestScore = runs;
+        localStorage.setItem(BEST_KEY, bestScore);
+      }
+      updateHUD();
+      overlay.querySelector('h1').textContent = won ? 'YOU WON! 🏆' : 'INNINGS OVER';
+      overlay.querySelector('p').innerHTML = won
+        ? `Chased <b>${target}</b> with <b>${maxBalls - ballsBowled}</b> ball(s) to spare!<br>Final Score: <b>${runs}/${wickets}</b>`
+        : `Final Score: <b>${runs}/${wickets}</b> (Target: ${target})<br>Better luck next over!`;
+      overlayBest.textContent = `Best Score: ${bestScore}`;
+      startBtn.textContent = 'PLAY AGAIN';
+      overlay.classList.remove('hidden');
+    }
+
+    function registerBallOutcome(label, addRuns, isOut = false) {
+      ballsBowled++;
+      runs += addRuns;
+      if (isOut) wickets++;
+      results.push(label);
+      updateHUD();
+      state = 'wait';
+      waitTimer = 1.05;
+    }
+
+    function hitShot() {
+      if (state !== 'bowling' || ball.swung) return;
+      ball.swung = true;
+      batSwing = 1;
+
+      const sweetSpotY = H * 0.78;
+      const dist = Math.abs(ball.y - sweetSpotY);
+
+      if (dist < 18) {
+        showToast('SIX! 6', '#facc15');
+        ball.vy = -680;
+        ball.vx = (Math.random() - 0.5) * 320;
+        registerBallOutcome('6', 6);
+      } else if (dist < 38) {
+        showToast('FOUR! 4', '#4ade80');
+        ball.vy = -520;
+        ball.vx = (Math.random() - 0.5) * 420;
+        registerBallOutcome('4', 4);
+      } else if (dist < 62) {
+        const r = Math.random() < 0.5 ? 2 : 1;
+        showToast(`${r} RUN${r > 1 ? 'S' : ''}`, '#e2e8f0');
+        ball.vy = -260;
+        ball.vx = (Math.random() - 0.5) * 260;
+        registerBallOutcome(String(r), r);
+      } else if (dist < 88) {
+        showToast('DOT BALL • 0', '#cbd5e1');
+        ball.vy = -90;
+        registerBallOutcome('0', 0);
+      } else {
+        showToast('CAUGHT OUT!', '#ef4444');
+        registerBallOutcome('W', 0, true);
+      }
+    }
+
+    hitBtn.addEventListener('click', hitShot);
+    canvas.addEventListener('pointerdown', hitShot);
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'Space') {
+        e.preventDefault();
+        if (state === 'bowling') hitShot();
+      }
+    });
+    startBtn.addEventListener('click', resetGame);
+
+    function draw() {
+      ctx.clearRect(0, 0, W, H);
+
+      // Pitch
+      const pw = W * 0.34;
+      const px = (W - pw) / 2;
+      ctx.fillStyle = '#d6b47c';
+      ctx.fillRect(px, H * 0.1, pw, H * 0.8);
+
+      // Crease lines
+      ctx.strokeStyle = '#ffffff';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(px - 10, H * 0.18);
+      ctx.lineTo(px + pw + 10, H * 0.18);
+      ctx.moveTo(px - 10, H * 0.82);
+      ctx.lineTo(px + pw + 10, H * 0.82);
+      ctx.stroke();
+
+      // Golden timing zone
+      const zoneY = H * 0.78;
+      ctx.fillStyle = 'rgba(250, 204, 21, 0.25)';
+      ctx.fillRect(px, zoneY - 24, pw, 48);
+      ctx.strokeStyle = '#facc15';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([6, 4]);
+      ctx.strokeRect(px, zoneY - 24, pw, 48);
+      ctx.setLineDash([]);
+
+      // Stumps (bottom)
+      ctx.fillStyle = '#fef08a';
+      for (let i = -1; i <= 1; i++) {
+        ctx.fillRect(W / 2 + i * 10 - 2, H * 0.84, 4, 28);
+      }
+
+      // Batsman bat
+      ctx.save();
+      ctx.translate(W / 2 + 26, H * 0.78);
+      const angle = batSwing > 0 ? -1.4 : 0.35;
+      ctx.rotate(angle);
+      ctx.fillStyle = '#b45309';
+      ctx.fillRect(-5, -24, 10, 44);
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-3, -38, 6, 16);
+      ctx.restore();
+
+      // Ball type badge
+      if (state === 'bowling') {
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.7)';
+        ctx.fillRect(W / 2 - 48, H * 0.03, 96, 24);
+        ctx.fillStyle = '#facc15';
+        ctx.font = 'bold 12px system-ui';
+        ctx.textAlign = 'center';
+        ctx.fillText(ball.type + ' BALL', W / 2, H * 0.03 + 16);
+      }
+
+      // Ball
+      if (state === 'bowling' || state === 'wait') {
+        const scale = 0.7 + (ball.y / H) * 0.8;
+        ctx.beginPath();
+        ctx.arc(ball.x, ball.y, ball.r * scale, 0, Math.PI * 2);
+        ctx.fillStyle = '#dc2626';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
+
+      if (state === 'bowling') {
+        ball.y += ball.vy * dt;
+        ball.x += ball.vx * dt;
+        if (ball.y > H * 0.89 && !ball.swung) {
+          showToast('BOWLED OUT!', '#ef4444');
+          registerBallOutcome('W', 0, true);
+        }
+      } else if (state === 'wait') {
+        ball.y += ball.vy * dt;
+        ball.x += ball.vx * dt;
+        waitTimer -= dt;
+        if (batSwing > 0) batSwing = Math.max(0, batSwing - dt * 2);
+        if (waitTimer <= 0) bowlNext();
+      }
+
+      draw();
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
